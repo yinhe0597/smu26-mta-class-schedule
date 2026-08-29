@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>26旅游管理(全日制硕士)分周课表</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'PingFang SC','Hiragino Sans GB','Microsoft YaHei',-apple-system,sans-serif;background:linear-gradient(135deg,#1e3a5f 0%,#2d5286 50%,#1a4a3a 100%);min-height:100vh;padding:20px}
+  .container{max-width:1300px;margin:0 auto}
+  .header{text-align:center;color:#fff;margin-bottom:24px}
+  .header h1{font-size:26px;font-weight:700;margin-bottom:6px;text-shadow:0 2px 8px rgba(0,0,0,.3)}
+  .header .subtitle{font-size:13px;opacity:.85}
+  .card{background:#fff;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.12);margin-bottom:20px}
+  .week-selector{padding:18px 20px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+  .week-selector label{font-size:15px;font-weight:600;color:#333;white-space:nowrap}
+  .week-buttons{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+  .week-btn{padding:7px 13px;border:2px solid #e2e8f0;border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-weight:500;color:#475569;transition:all .2s;position:relative}
+  .week-btn:hover{border-color:#3b82f6;color:#3b82f6;transform:translateY(-1px)}
+  .week-btn.active{background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;border-color:transparent}
+  .week-btn::after{content:'';position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%}
+  .week-btn.has-class::after{background:#22c55e}
+  .week-btn.no-class::after{background:#cbd5e1}
+  .week-btn.has-holiday::after{background:#ef4444}
+  .week-info{padding:14px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-top:1px solid #f1f5f9}
+  .week-info .left .wt{font-size:18px;font-weight:700;color:#1e293b}
+  .week-info .left .wd{font-size:13px;color:#64748b;margin-top:2px}
+  .week-info .right{display:flex;gap:8px;flex-wrap:wrap}
+  .badge{padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;color:#fff}
+  .holiday-alert{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;padding:10px 16px;border-radius:10px;margin:12px 20px;font-size:13px;display:none}
+  .holiday-alert.show{display:block}
+  .holiday-alert strong{font-weight:700}
+  .free-alert{background:#f0fdf4;border:1px solid #bbf7d0;color:#15803d;padding:10px 16px;border-radius:10px;margin:12px 20px;font-size:13px;display:none}
+  .free-alert.show{display:block}
+  .schedule-wrap{overflow-x:auto;padding:0 2px 4px}
+  table{width:100%;border-collapse:collapse;min-width:760px}
+  th{background:linear-gradient(135deg,#1e3a5f,#2d5286);color:#fff;padding:12px 6px;font-size:14px;font-weight:600;text-align:center;border-right:1px solid rgba(255,255,255,.12)}
+  th:last-child{border-right:none}
+  th.dcth{width:100px;min-width:100px}
+  td{border:1px solid #e2e8f0;padding:0;vertical-align:top;height:84px}
+  /* 星期列（纵坐标） */
+  .dc{background:#f8fafc;width:100px;min-width:100px;text-align:center;padding:8px 6px;font-weight:600;color:#475569;font-size:13px;border-right:2px solid #e2e8f0}
+  .dc .dn{display:block;font-size:15px}
+  .dc .dd{display:block;font-size:11px;color:#64748b;margin-top:2px;font-weight:400}
+  .dc.holiday-day{background:#fef2f2;color:#dc2626}
+  .dc.makeup-day{background:#fffbeb;color:#d97706}
+  /* 课程卡片 */
+  .course-cell{height:100%;padding:6px 8px;border-radius:6px;margin:3px;color:#fff;font-size:12px;line-height:1.35;cursor:pointer;transition:transform .15s,box-shadow .15s;position:relative;overflow:hidden}
+  .course-cell:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,.18)}
+  .course-cell .cn{font-weight:600;font-size:13px;margin-bottom:3px}
+  .course-cell .cp{font-size:11px;opacity:.85;margin-bottom:2px}
+  .course-cell .cl{font-size:11px;opacity:.9}
+  .course-cell .ct{font-size:10px;opacity:.75;margin-top:2px}
+  /* 公休 */
+  .free-cell{height:100%;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:14px;font-weight:500;background:#f8fafc;margin:3px;border-radius:6px}
+  /* 节假日 */
+  .holiday-cell{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#dc2626;font-size:14px;font-weight:600;background:#fef2f2;margin:3px;border-radius:6px;border:1px dashed #fca5a5}
+  .holiday-cell .hi{font-size:28px;margin-bottom:4px}
+  /* 无课 */
+  .ncell{height:100%;display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:13px;background:#f8fafc;margin:3px;border-radius:6px}
+  .empty-cell{background:#fff}
+  /* 课程颜色 */
+  .c0{background:linear-gradient(135deg,#3b82f6,#1d4ed8)}
+  .c1{background:linear-gradient(135deg,#ec4899,#be185d)}
+  .c2{background:linear-gradient(135deg,#06b6d4,#0e7490)}
+  .c3{background:linear-gradient(135deg,#22c55e,#15803d)}
+  .c4{background:linear-gradient(135deg,#f59e0b,#b45309)}
+  .c5{background:linear-gradient(135deg,#8b5cf6,#6d28d9)}
+  .c6{background:linear-gradient(135deg,#fb923c,#c2410c)}
+  /* 图例 */
+  .legend{padding:18px 24px}
+  .legend h3{font-size:15px;font-weight:600;color:#1e293b;margin-bottom:14px}
+  .legend-items{display:flex;flex-wrap:wrap;gap:10px}
+  .li{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:20px;background:#f8fafc;font-size:13px;color:#475569}
+  .lc{width:14px;height:14px;border-radius:4px}
+  /* 弹窗 */
+  .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.45);z-index:1000;justify-content:center;align-items:center}
+  .modal.show{display:flex}
+  .mc{background:#fff;border-radius:16px;padding:28px;max-width:420px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:mi .25s ease}
+  @keyframes mi{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:translateY(0)}}
+  .mc h2{font-size:19px;color:#1e293b;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #e2e8f0}
+  .md{margin-bottom:11px;display:flex;align-items:flex-start;gap:10px}
+  .md .lb{font-weight:600;color:#64748b;min-width:65px;font-size:14px}
+  .md .vl{color:#1e293b;font-size:14px;flex:1}
+  .mb{margin-top:18px;width:100%;padding:11px;background:linear-gradient(135deg,#3b82f6,#1d4ed8);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer}
+  .mb:hover{opacity:.92}
+  /* 统计 */
+  .stats{padding:18px 24px;display:flex;justify-content:space-around;flex-wrap:wrap;gap:14px}
+  .si{text-align:center}
+  .si .v{font-size:22px;font-weight:700;background:linear-gradient(135deg,#3b82f6,#1d4ed8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .si .l{font-size:12px;color:#64748b;margin-top:3px}
+  /* 课程总览 */
+  .courselist{padding:18px 24px}
+  .courselist h3{font-size:15px;font-weight:600;color:#1e293b;margin-bottom:14px}
+  .cli{padding:10px 14px;border-radius:10px;margin-bottom:8px;background:#f8fafc}
+  .cli .nm{font-weight:600;color:#1e293b;margin-bottom:5px;display:flex;align-items:center;gap:8px;font-size:14px}
+  .cli .cc{width:10px;height:10px;border-radius:3px}
+  .cli .ii{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:#64748b}
+  .cli .ii span{background:#fff;padding:2px 8px;border-radius:5px}
+  @media(max-width:768px){body{padding:10px}.header h1{font-size:20px}th{padding:8px 4px;font-size:12px}td{height:64px}.dc{width:60px;min-width:60px;font-size:11px}.dc .dn{font-size:13px}.dc .dd{font-size:10px}.course-cell{padding:4px 5px;font-size:10px}.course-cell .cn{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>📚 26旅游管理(全日制硕士)分周课表</h1>
+    <div class="subtitle">2026-2027学年第一学期 · 8月24日开学 共20周</div>
+  </div>
+
+  <div class="card">
+    <div class="week-selector">
+      <label>选择周次</label>
+      <div class="week-buttons" id="weekBtns"></div>
+    </div>
+    <div class="week-info">
+      <div class="left">
+        <div class="wt" id="wTitle">第3周</div>
+        <div class="wd" id="wDate"></div>
+      </div>
+      <div class="right" id="wBadges"></div>
+    </div>
+    <div class="holiday-alert" id="hAlert"></div>
+    <div class="free-alert" id="fAlert">📌 本周无课程安排</div>
+    <div class="schedule-wrap">
+      <table id="sTable">
+        <thead>
+          <tr id="sHead"></tr>
+        </thead>
+        <tbody id="sBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card legend">
+    <h3>课程图例</h3>
+    <div class="legend-items" id="legend"></div>
+  </div>
+
+  <div class="card courselist">
+    <h3>课程详情总览</h3>
+    <div id="cList"></div>
+  </div>
+
+  <div class="card stats">
+    <div class="si"><div class="v">7</div><div class="l">门课程</div></div>
+    <div class="si"><div class="v">15</div><div class="l">有课周数</div></div>
+    <div class="si"><div class="v">5</div><div class="l">无课周数</div></div>
+    <div class="si"><div class="v">3</div><div class="l">个节假日</div></div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="mc">
+    <h2 id="mTitle"></h2>
+    <div class="md"><span class="lb">节次</span><span class="vl" id="mPeriod"></span></div>
+    <div class="md"><span class="lb">地点</span><span class="vl" id="mLoc"></span></div>
+    <div class="md"><span class="lb">教师</span><span class="vl" id="mTeacher"></span></div>
+    <div class="md"><span class="lb">周次</span><span class="vl" id="mWeeks"></span></div>
+    <div class="md" id="mNoteRow" style="display:none"><span class="lb">备注</span><span class="vl" id="mNote"></span></div>
+    <button class="mb" onclick="closeModal()">知道了</button>
+  </div>
+</div>
+
+<script>
+// ===== 课程数据（根据用户口述整理）=====
+const SCHEDULE = {
+  courses: [
+    { name:"旅游目的地开发与管理", teacher:"王峥,黄逸敏", ci:0, sessions:[
+      // 周一 第19周 全天（仅第19周有周一课）
+      { day:0, s:0, e:0, ps:"第1-2节", loc:"厚德楼-314", weeks:[19] },
+      { day:0, s:1, e:1, ps:"第3-4节", loc:"厚德楼-314", weeks:[19] },
+      { day:0, s:2, e:2, ps:"第7-8节", loc:"厚德楼-314", weeks:[19] },
+      { day:0, s:3, e:3, ps:"第9-10节", loc:"厚德楼-314", weeks:[19] },
+      // 周三 上午第1-2节 第3-15周
+      { day:2, s:0, e:0, ps:"第1-2节", loc:"厚德楼-507", weeks:[3,4,5,6,7,8,9,10,11,12,13,14,15] },
+      // 周三 上午第3节（单节）第3-14周
+      { day:2, s:1, e:1, ps:"第3节", loc:"厚德楼-507", weeks:[3,4,5,6,7,8,9,10,11,12,13,14] },
+      // 周三 上午第3-4节 第15周
+      { day:2, s:1, e:1, ps:"第3-4节", loc:"厚德楼-507", weeks:[15] },
+    ]},
+    { name:"科研伦理与学术规范", teacher:"王峥,黄逸敏", ci:1, sessions:[
+      // 周二 第19周 上午1-3节 + 下午7-9节
+      { day:1, s:0, e:1, ps:"第1-3节", loc:"厚德楼-201", weeks:[19] },
+      { day:1, s:2, e:3, ps:"第7-9节", loc:"厚德楼-201", weeks:[19] },
+      // 周四 上午3-4节 第4,5,7,9,11周
+      { day:3, s:1, e:1, ps:"第3-4节", loc:"厚德楼-211", weeks:[4,5,7,9,11] },
+    ]},
+    { name:"国家公园管理专题", teacher:"苏君,李想", ci:2, sessions:[
+      // 周三 上午第1-2节 第19周
+      { day:2, s:0, e:0, ps:"第1-2节", loc:"厚德楼-201", weeks:[19] },
+      // 周三 上午第3-4节 第19周
+      { day:2, s:1, e:1, ps:"第3-4节", loc:"厚德楼-201", weeks:[19] },
+      // 周四 上午1-4节 第19周
+      { day:3, s:0, e:1, ps:"第1-4节", loc:"厚德楼-201", weeks:[19] },
+      // 周四 晚上12-13节 第3-14周
+      { day:3, s:4, e:4, ps:"第12-13节", loc:"厚德楼-307", weeks:[3,4,5,6,7,8,9,10,11,12,13,14] },
+    ]},
+    { name:"新时代中国特色社会主义理论与实践", teacher:"李霞", note:"多班合上共81人", ci:3, sessions:[
+      // 周四 下午7-10节 第3,6,12,17周
+      { day:3, s:2, e:3, ps:"第7-10节", loc:"厚德楼-305", weeks:[3,6,12,17] },
+      // 周五 下午7-10节 第3,6,12,17周
+      { day:4, s:2, e:3, ps:"第7-10节", loc:"博学楼-201", weeks:[3,6,12,17] },
+    ]},
+    { name:"马克思主义与社会科学方法论", teacher:"欧阳秀敏,薛期灿", ci:4, sessions:[
+      // 周五 上午1-4节 第3,6,12,17周
+      { day:4, s:0, e:1, ps:"第1-4节", loc:"明德楼2-107智慧教室", weeks:[3,6,12,17] },
+    ]},
+    { name:"旅游规划与战略", teacher:"孔泽", ci:5, sessions:[
+      // 周五 上午1-4节 + 下午7-10节 第19周
+      { day:4, s:0, e:1, ps:"第1-4节", loc:"厚德楼-314", weeks:[19] },
+      { day:4, s:2, e:3, ps:"第7-10节", loc:"厚德楼-314", weeks:[19] },
+      // 周五 晚上12-13节 第3-14周
+      { day:4, s:4, e:4, ps:"第12-13节", loc:"厚德楼-205", weeks:[3,4,5,6,7,8,9,10,11,12,13,14] },
+    ]},
+    { name:"研究生英语", teacher:"赵艳", ci:6, sessions:[
+      // 周五 下午7-10节 第9,15周
+      { day:4, s:2, e:3, ps:"第7-10节", loc:"博学楼-508", weeks:[9,15] },
+      // 周六 下午7-10节 第3,6,9,12,15,17周
+      { day:5, s:2, e:3, ps:"第7-10节", loc:"博学楼-508", weeks:[3,6,9,12,15,17] },
+    ]},
+  ],
+  // 列：0=第1-2节, 1=第3-4节, 2=第7-8节, 3=第9-10节, 4=第12-13节
+  blocks: [
+    {name:"上午 第1-2节"},{name:"上午 第3-4节"},
+    {name:"下午 第7-8节"},{name:"下午 第9-10节"},
+    {name:"晚上 第12-13节"}
+  ],
+  // 节假日（来源：国务院办公厅2026年放假通知）
+  holidays: {
+    "5_4":  {name:"中秋节", icon:"🥮"},
+    "6_3":  {name:"国庆节", icon:"🇨🇳"},
+    "6_4":  {name:"国庆节", icon:"🇨🇳"},
+    "6_5":  {name:"国庆节", icon:"🇨🇳"},
+    "6_6":  {name:"国庆节", icon:"🇨🇳"},
+    "7_0":  {name:"国庆节", icon:"🇨🇳"},
+    "7_1":  {name:"国庆节", icon:"🇨🇳"},
+    "7_2":  {name:"国庆节", icon:"🇨🇳"},
+    "19_4": {name:"元旦", icon:"🎆"},
+  },
+  makeupDays: {
+    "4_6": "调休上班日（补国庆节）",
+    "7_5": "调休上班日（补国庆节）",
+  }
+};
+
+// ===== 工具函数 =====
+function inWeeks(arr,w){return arr.includes(w)}
+
+function getWeekDates(w){
+  const d0=new Date(2026,7,24); // 8月24日=第1周周一
+  const mon=new Date(d0);mon.setDate(mon.getDate()+(w-1)*7);
+  const ds=[];
+  for(let i=0;i<7;i++){const d=new Date(mon);d.setDate(d.getDate()+i);ds.push(d)}
+  return ds;
+}
+function fmtD(d){return(d.getMonth()+1)+"/"+d.getDate()}
+function fmtDF(d){return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日"}
+function weekHasClass(w){
+  for(const c of SCHEDULE.courses)for(const s of c.sessions)if(inWeeks(s.weeks,w))return true;
+  return false;
+}
+function weekHasHoliday(w){
+  for(let d=0;d<7;d++)if(SCHEDULE.holidays[w+"_"+d])return true;
+  return false;
+}
+
+// ===== 渲染 =====
+let curW=3;
+
+function initWeekBtns(){
+  const c=document.getElementById("weekBtns");
+  for(let w=1;w<=20;w++){
+    const hc=weekHasClass(w),hh=weekHasHoliday(w);
+    const cls=hc?"has-class":hh?"has-holiday":"no-class";
+    const b=document.createElement("button");
+    b.className="week-btn "+cls+(w===curW?" active":"");
+    b.textContent="第"+w+"周";
+    if(hc)b.title="有课";else if(hh)b.title="含节假日";else b.title="无课";
+    b.onclick=()=>selWeek(w);
+    c.appendChild(b);
+  }
+}
+
+function selWeek(w){
+  curW=w;
+  document.querySelectorAll(".week-btn").forEach((b,i)=>b.classList.toggle("active",i+1===w));
+  render();
+}
+
+function render(){
+  const dates=getWeekDates(curW);
+  const dayNames=["周一","周二","周三","周四","周五","周六","周日"];
+
+  // 标题
+  document.getElementById("wTitle").textContent="第"+curW+"周";
+  document.getElementById("wDate").textContent=fmtDF(dates[0])+" — "+fmtDF(dates[6]);
+
+  // ========== 表头：星期列 + 节次列（横坐标=节次）==========
+  const head=document.getElementById("sHead");
+  head.innerHTML='<th class="dcth">星期</th>';
+  for(let b=0;b<5;b++){
+    head.innerHTML+='<th>'+SCHEDULE.blocks[b].name+'</th>';
+  }
+
+  // ========== 构建 grid[day][block] ==========
+  // day=0(周一)~6(周日), block=0(1-2节)~4(12-13节)
+  const grid=[];
+  for(let d=0;d<7;d++){
+    grid[d]=[];
+    for(let b=0;b<5;b++)grid[d][b]=null;
+
+    // 1. 节假日优先（整天放假）
+    const hk=SCHEDULE.holidays[curW+"_"+d];
+    if(hk){
+      for(let b=0;b<5;b++)grid[d][b]={type:"holiday",name:hk.name,icon:hk.icon};
+      continue;
+    }
+
+    // 2. 课程
+    for(const c of SCHEDULE.courses){
+      for(const s of c.sessions){
+        if(s.day===d && inWeeks(s.weeks,curW)){
+          for(let b=s.s;b<=s.e;b++){
+            if(b===s.s)grid[d][b]={type:"course",course:c,session:s};
+            else grid[d][b]={type:"covered"};
+          }
+        }
+      }
+    }
+
+    // 3. 周三下午公休（第7-8节、第9-10节 = block 2,3）
+    if(d===2){
+      let free=true;
+      for(let b=2;b<=3;b++)if(grid[d][b]&&grid[d][b].type!=="covered"){free=false;break}
+      if(free){
+        grid[d][2]={type:"free"};
+        grid[d][3]={type:"covered"};
+      }
+    }
+
+    // 4. 整天无课 → 合并显示"无课"
+    let allEmpty=true;
+    for(let b=0;b<5;b++){if(grid[d][b]!==null){allEmpty=false;break}}
+    if(allEmpty){
+      grid[d][0]={type:"noclass"};
+      for(let b=1;b<5;b++)grid[d][b]={type:"covered"};
+    }
+  }
+
+  // ========== 渲染表格：天为行（纵坐标），节次为列（横坐标）==========
+  const body=document.getElementById("sBody");
+  body.innerHTML="";
+
+  for(let d=0;d<7;d++){
+    const tr=document.createElement("tr");
+
+    // --- 星期标签列（纵坐标） ---
+    const dc=document.createElement("td");
+    dc.className="dc";
+    const hkDay=SCHEDULE.holidays[curW+"_"+d];
+    const mkDay=SCHEDULE.makeupDays[curW+"_"+d];
+    if(hkDay)dc.classList.add("holiday-day");
+    else if(mkDay)dc.classList.add("makeup-day");
+    dc.innerHTML='<span class="dn">'+dayNames[d]+'</span><span class="dd">'+fmtD(dates[d])+'</span>';
+    tr.appendChild(dc);
+
+    // --- 节次列（横坐标） ---
+    for(let b=0;b<5;b++){
+      const cell=grid[d][b];
+      if(!cell||cell.type==="covered")continue; // colspan跳过
+
+      if(cell.type==="holiday"){
+        // 计算colspan：连续holiday块数
+        let cs=1;
+        for(let b2=b+1;b2<5;b2++){if(grid[d][b2]&&grid[d][b2].type==="holiday")cs++;else break}
+        const td=document.createElement("td");
+        td.colSpan=cs;
+        td.innerHTML='<div class="holiday-cell"><span class="hi">'+cell.icon+'</span><span>'+cell.name+'</span><span style="font-size:11px;font-weight:400;opacity:.7;margin-top:2px">放假</span></div>';
+        tr.appendChild(td);
+
+      }else if(cell.type==="free"){
+        // 公休：计算colspan
+        let cs=1;
+        for(let b2=b+1;b2<5;b2++){if(grid[d][b2]&&grid[d][b2].type==="covered")cs++;else break}
+        const td=document.createElement("td");
+        td.colSpan=cs;
+        td.innerHTML='<div class="free-cell">公 休</div>';
+        tr.appendChild(td);
+
+      }else if(cell.type==="noclass"){
+        // 整天无课
+        let cs=1;
+        for(let b2=b+1;b2<5;b2++){if(grid[d][b2]&&grid[d][b2].type==="covered")cs++;else break}
+        const td=document.createElement("td");
+        td.colSpan=cs;
+        td.innerHTML='<div class="ncell">无 课</div>';
+        tr.appendChild(td);
+
+      }else if(cell.type==="course"){
+        // 课程：colspan = 节数
+        const cs=cell.session.e-cell.session.s+1;
+        const td=document.createElement("td");
+        td.colSpan=cs;
+        const c=cell.course,s=cell.session;
+        td.innerHTML='<div class="course-cell c'+c.ci+'" onclick="showDetail('+c.ci+","+s.day+","+s.s+')">'+
+          '<div class="cn">'+c.name+'</div>'+
+          '<div class="cp">'+s.ps+'</div>'+
+          '<div class="cl">📍 '+s.loc+'</div>'+
+          '<div class="ct">👤 '+c.teacher+'</div>'+
+        '</div>';
+        tr.appendChild(td);
+
+      }else{
+        const td=document.createElement("td");
+        td.className="empty-cell";
+        tr.appendChild(td);
+      }
+    }
+    body.appendChild(tr);
+  }
+
+  // ========== 节假日提示 ==========
+  const ha=document.getElementById("hAlert");
+  const holidays=[];
+  const mkDays=[];
+  for(let d=0;d<7;d++){
+    const hk=SCHEDULE.holidays[curW+"_"+d];
+    const mk=SCHEDULE.makeupDays[curW+"_"+d];
+    if(hk)holidays.push(dayNames[d]+" "+fmtD(dates[d])+" "+hk.name);
+    if(mk)mkDays.push(dayNames[d]+" "+fmtD(dates[d])+" "+mk);
+  }
+  let alertHtml="";
+  if(holidays.length)alertHtml+='<strong>🔴 本周节假日：</strong>'+holidays.join("、");
+  if(mkDays.length)alertHtml+=(alertHtml?"<br>":"")+"<strong>🟡 调休安排：</strong>"+mkDays.join("、");
+  if(alertHtml){ha.innerHTML=alertHtml;ha.classList.add("show")}
+  else ha.classList.remove("show");
+
+  // 无课提示
+  const fa=document.getElementById("fAlert");
+  fa.classList.toggle("show",!weekHasClass(curW));
+
+  // ========== 课程统计 ==========
+  const wb=document.getElementById("wBadges");
+  wb.innerHTML="";
+  const wc={};
+  for(let d=0;d<7;d++){
+    for(let b=0;b<5;b++){
+      const cell=grid[d][b];
+      if(cell&&cell.type==="course"){
+        const n=cell.course.name;
+        if(!wc[n])wc[n]={ci:cell.course.ci,c:0};
+        wc[n].c++;
+      }
+    }
+  }
+  let total=0;
+  for(const[n,i]of Object.entries(wc)){
+    const t=document.createElement("span");
+    t.className="badge c"+i.ci;
+    t.textContent=n+" "+i.c+"节";
+    wb.appendChild(t);
+    total+=i.c;
+  }
+  if(total){const t=document.createElement("span");t.className="badge";t.style.background="#1e293b";t.textContent="共"+total+"节";wb.appendChild(t)}
+}
+
+// ===== 课程详情弹窗 =====
+function showDetail(ci,day,block){
+  const c=SCHEDULE.courses[ci];
+  const s=c.sessions.find(x=>x.day===day&&x.s===block&&inWeeks(x.weeks,curW));
+  if(!s)return;
+  const dn=["周一","周二","周三","周四","周五","周六","周日"];
+  document.getElementById("mTitle").textContent=c.name;
+  document.getElementById("mPeriod").textContent=dn[day]+" "+s.ps;
+  document.getElementById("mLoc").textContent=s.loc;
+  document.getElementById("mTeacher").textContent=c.teacher;
+  document.getElementById("mWeeks").textContent="第"+s.weeks.join("、")+"周";
+  const nr=document.getElementById("mNoteRow");
+  if(c.note){document.getElementById("mNote").textContent=c.note;nr.style.display="flex"}
+  else nr.style.display="none";
+  document.getElementById("modal").classList.add("show");
+}
+function closeModal(){document.getElementById("modal").classList.remove("show")}
+document.getElementById("modal").addEventListener("click",function(e){if(e.target===this)closeModal()});
+
+// ===== 图例 =====
+function initLegend(){
+  const c=document.getElementById("legend");
+  for(const co of SCHEDULE.courses){
+    const d=document.createElement("div");
+    d.className="li";
+    d.innerHTML='<div class="lc c'+co.ci+'"></div><span>'+co.name+'</span>';
+    c.appendChild(d);
+  }
+}
+
+// ===== 课程总览 =====
+function initCourseList(){
+  const c=document.getElementById("cList");
+  for(const co of SCHEDULE.courses){
+    const aws=new Set();const als=new Set();
+    for(const s of co.sessions){s.weeks.forEach(w=>aws.add(w));als.add(s.loc)}
+    const wks=Array.from(aws).sort((a,b)=>a-b);
+    const wkStr="第"+wks.join("、")+"周（共"+wks.length+"周）";
+    const d=document.createElement("div");
+    d.className="cli";
+    let noteHtml=co.note?' <span style="color:#dc2626">('+co.note+')</span>':"";
+    d.innerHTML='<div class="nm"><span class="cc c'+co.ci+'"></span>'+co.name+noteHtml+'</div>'+
+      '<div class="ii"><span>👤 '+co.teacher+'</span><span>📍 '+Array.from(als).join("、")+'</span><span>📅 '+wkStr+'</span><span>⏰ '+co.sessions.length+"个时段</span></div>";
+    c.appendChild(d);
+  }
+}
+
+// ===== 初始化 =====
+initWeekBtns();
+initLegend();
+initCourseList();
+render();
+</script>
+
+
+</body></html>
